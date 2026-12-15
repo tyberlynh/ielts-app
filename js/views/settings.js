@@ -1,7 +1,7 @@
 import { html, $, toast, todayStr } from '../util.js';
 import { setTitle } from '../app.js';
 import { settings, setSetting, exportJSON, importJSON, resetAll } from '../store.js';
-import { englishVoices, speak, defaultVoice } from '../tts.js';
+import { goodVoices, speak, defaultVoice, voiceQuality, QUALITY_LABEL } from '../tts.js';
 import { testKey, AIError } from '../ai.js';
 
 const MODELS = [
@@ -15,7 +15,8 @@ export function render(el) {
   const s = settings();
 
   const draw = () => {
-    const voices = englishVoices();
+    const voices = goodVoices();
+    const best = voices.length ? voiceQuality(voices[0]) : 0;
     const dv = defaultVoice();
     el.innerHTML = html`
       <h2>🤖 AI chấm Writing & Speaking</h2>
@@ -45,10 +46,16 @@ export function render(el) {
 
       <h2>🔊 Giọng đọc</h2>
       <div class="card">
-        <label class="field"><span>Giọng tiếng Anh (${voices.length} giọng trong máy)</span>
-          <select id="voice"><option value="">Tự động (ưu tiên giọng Anh/Úc)</option>${voices.map((v) => html`<option value="${v.voiceURI}" ${s.voiceURI === v.voiceURI ? 'selected' : ''}>${v.name} · ${v.lang}</option>`)}</select></label>
-        <button class="btn block" id="tryvoice">Nghe thử${dv ? ` (${dv.name})` : ''}</button>
-        <p class="muted">Muốn giọng tự nhiên hơn: Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → English → tải giọng có chữ "Nâng cao" (ví dụ Serena, Daniel, Karen).</p>
+        <label class="field"><span>Giọng tiếng Anh (${voices.length} giọng dùng được)</span>
+          <select id="voice"><option value="">Tự động (giọng hay nhất trong máy)</option>${voices.map((v) => html`<option value="${v.voiceURI}" ${s.voiceURI === v.voiceURI ? 'selected' : ''}>${voiceQuality(v) >= 2 ? '⭐ ' : ''}${v.name} · ${v.lang.replace('_', '-')} · ${QUALITY_LABEL[voiceQuality(v)]}</option>`)}</select></label>
+        <button class="btn block" id="tryvoice">▶︎ Nghe thử${dv ? ` (${dv.name})` : ''}</button>
+        ${best < 2 ? html`<div class="card" style="background:var(--warn-soft);border-color:transparent;margin-top:12px"><b>Máy bạn chưa có giọng chất lượng cao</b>, nên giọng đọc nghe hơi máy.</div>` : ''}
+        <details ${best < 2 ? 'open' : ''}><summary>Tải giọng đọc tự nhiên hơn (miễn phí, ~5 phút)</summary><div class="prose"><ol>
+          <li>Mở <b>Cài đặt</b> iPhone → <b>Trợ năng</b> → <b>Nội dung được đọc</b> → <b>Giọng nói</b> → <b>Tiếng Anh</b>.</li>
+          <li>Chọn giọng rồi bấm tải bản <b>Cao cấp</b> (Premium) hoặc <b>Nâng cao</b> (Enhanced). Gợi ý: giọng Anh (Vương quốc Anh) như <b>Serena</b>, <b>Jamie</b>, <b>Daniel</b>, <b>Kate</b>; giọng Úc như <b>Lee</b>, <b>Karen</b>. Mỗi giọng khoảng 100–400 MB, nên tải khi có Wi‑Fi.</li>
+          <li>Tải 2 giọng (1 nam, 1 nữ) để bài nghe hội thoại có 2 người khác nhau.</li>
+          <li>Tắt hẳn app này (vuốt lên khỏi màn hình đa nhiệm) rồi mở lại. App tự chọn giọng tốt nhất, có dấu ⭐ trong danh sách.</li></ol>
+          <p class="muted">Tên giọng có thể khác nhau tùy phiên bản iOS. Nếu giọng mới tải không hiện trong danh sách, khởi động lại iPhone rồi thử lại.</p></div></details>
       </div>
 
       <h2>📲 Cài app & nhắc học</h2>
@@ -110,6 +117,6 @@ export function render(el) {
   draw();
   // iOS loads voices asynchronously; redraw only while this page is still open.
   let alive = true;
-  const t = englishVoices().length ? null : setTimeout(() => alive && draw(), 800);
+  const t = goodVoices().length ? null : setTimeout(() => alive && draw(), 800);
   return () => { alive = false; clearTimeout(t); };
 }

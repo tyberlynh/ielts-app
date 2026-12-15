@@ -15,13 +15,31 @@ if (synth) {
 export const ttsAvailable = () => !!synth;
 export function englishVoices() { loadVoices(); return voices; }
 
-// Prefer British/Australian accents (IELTS uses them), then US.
+// Voice quality. iOS voiceURIs look like com.apple.voice.{compact|enhanced|premium}.en-GB.Name;
+// Eloquence (Eddy, Flo, Reed...) and novelty voices (Albert, Bells...) sound robotic.
+const JUNK = /(eloquence|novelty|speech\.synthesis\.voice|bad news|bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|superstar|wobble|boing|bahh|albert|fred|junior|ralph|grandma|grandpa|rocko|shelley|\bflo\b|reed|sandy|eddy)/i;
+export function voiceQuality(v) {
+  const id = `${v.voiceURI} ${v.name}`;
+  if (JUNK.test(id)) return 0;
+  if (/premium|cao cấp|neural|natural/i.test(id)) return 3;
+  if (/enhanced|nâng cao/i.test(id)) return 2;
+  return 1;
+}
+export const QUALITY_LABEL = ['Robot', 'Thường', 'Nâng cao', 'Cao cấp'];
+
+// Quality first, then accent: British/Australian (IELTS uses them), then others.
+const accent = (v) => (/en[-_]GB/i.test(v.lang) ? 0 : /en[-_]AU/i.test(v.lang) ? 1 : /en[-_](IE|NZ)/i.test(v.lang) ? 2 : /en[-_]US/i.test(v.lang) ? 3 : 4);
 function ranked() {
   loadVoices();
-  const score = (v) => (/en[-_]GB/i.test(v.lang) ? 0 : /en[-_]AU/i.test(v.lang) ? 1 : /en[-_](IE|NZ)/i.test(v.lang) ? 2 : /en[-_]US/i.test(v.lang) ? 3 : 4)
-    + (/(compact|eloquence|novelty|bad news|bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|superstar|wobble|boing|bahh|albert|fred|junior|ralph|grandma|grandpa|rocko|shelley|flo|reed|sandy)/i.test(v.name) ? 10 : 0)
-    + (/(premium|enhanced|natural|neural)/i.test(v.name) ? -0.5 : 0);
+  const score = (v) => -voiceQuality(v) * 10 + accent(v);
   return [...voices].sort((a, b) => score(a) - score(b));
+}
+
+/** English voices worth offering, best first (robotic ones hidden unless nothing else exists). */
+export function goodVoices() {
+  const list = ranked();
+  const ok = list.filter((v) => voiceQuality(v) > 0);
+  return ok.length ? ok : list;
 }
 
 export function defaultVoice() {
@@ -31,14 +49,17 @@ export function defaultVoice() {
 
 /** Pick N distinct voices for a dialogue (falls back to pitch changes). */
 function castVoices(speakers) {
-  const list = ranked();
+  // Only cast voices as good as the second-best one, so a dialogue never falls back to a bad voice.
+  const list = goodVoices();
   const main = defaultVoice();
-  const ordered = main ? [main, ...list.filter((v) => v !== main)] : list;
+  const rest = list.filter((v) => v !== main);
+  const floor = Math.min(voiceQuality(main || rest[0] || { voiceURI: '', name: '' }), voiceQuality(rest[0] || { voiceURI: '', name: '' }));
+  const ordered = [main, ...rest.filter((v) => voiceQuality(v) >= Math.max(floor, 1))].filter(Boolean);
   const cast = {};
   speakers.forEach((s, i) => {
     const v = ordered[i % Math.max(ordered.length, 1)] || null;
     const reuse = ordered.length ? Math.floor(i / ordered.length) : i;
-    cast[s] = { voice: v, pitch: 1 + (reuse % 2 ? -0.18 : 0) + (i && !ordered.length ? 0.15 * i : 0) };
+    cast[s] = { voice: v, pitch: 1 + (reuse % 2 ? -0.1 : 0) + (i && !ordered.length ? 0.15 * i : 0) };
   });
   return cast;
 }

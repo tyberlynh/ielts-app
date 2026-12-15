@@ -2,16 +2,16 @@ import { html } from '../util.js';
 import { setTitle } from '../app.js';
 import { get } from '../store.js';
 import { LISTENING } from '../../data/listening.js';
-import { ttsAvailable, englishVoices } from '../tts.js';
+import { ttsAvailable, goodVoices, voiceQuality } from '../tts.js';
 
 export function render(el) {
   setTitle('Listening');
   const res = get().results.filter((r) => r.kind === 'listening');
-  const nVoices = englishVoices().length;
+  const hq = goodVoices().filter((v) => voiceQuality(v) >= 2).length;
   el.innerHTML = html`
     <p class="muted">Bài nghe được iPhone đọc bằng giọng tiếng Anh có sẵn trong máy. Mỗi người nói một giọng khác nhau (nếu máy có đủ giọng). Hãy đeo tai nghe và làm như thi thật: <b>chỉ nghe 1 lần</b>, nộp bài rồi mới xem transcript.</p>
     ${!ttsAvailable() ? html`<div class="card" style="border-color:var(--bad)">Trình duyệt này không hỗ trợ đọc văn bản. Hãy mở bằng Safari trên iPhone.</div>` : ''}
-    ${ttsAvailable() && nVoices < 2 ? html`<div class="card"><b>Mẹo:</b> tải thêm giọng tiếng Anh cho tự nhiên hơn: <i>Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → English</i>, chọn giọng UK/Australia bản "Nâng cao".</div>` : ''}
+    ${ttsAvailable() && hq < 2 ? html`<a class="card" href="#/settings" style="display:block;color:inherit;text-decoration:none"><b>🔊 Giọng đọc nghe như máy?</b> Tải giọng tiếng Anh chất lượng cao (miễn phí) để bài nghe tự nhiên hơn. <span style="color:var(--accent)">Xem hướng dẫn ›</span></a>` : ''}
     ${[1, 2, 3, 4].map((part) => html`
       <h2>Part ${part}</h2>
       <div class="list">
