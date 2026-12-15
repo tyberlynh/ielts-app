@@ -1,7 +1,7 @@
 // Draws Task 1 visuals as SVG/HTML that fits a phone screen.
 import { html, esc, raw } from './util.js';
 
-const COLORS = ['#1d4ed8', '#f59e0b', '#0ea5e9', '#e11d48', '#7c3aed', '#84cc16'];
+const COLORS = ['#0a9e99', '#f59e0b', '#2563eb', '#e11d48', '#7c3aed', '#84cc16'];
 
 export function chartHTML(t) {
   const c = t.chart;
